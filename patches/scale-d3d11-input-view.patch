@@ -1,0 +1,12 @@
+--- a/libavfilter/vf_scale_d3d11.c
++++ b/libavfilter/vf_scale_d3d11.c
+@@ -223,7 +223,8 @@
+     int subIdx = (int)(intptr_t)in->data[1];
+
+     D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC inputViewDesc = {
+-        .FourCC = s->input_format,
++        ///< 0 is the format of the texture: a DXGI format is not a FourCC, Iris Xe refuses it
++        .FourCC = 0,
+         .ViewDimension = D3D11_VPIV_DIMENSION_TEXTURE2D,
+         .Texture2D.ArraySlice = subIdx
+     };
