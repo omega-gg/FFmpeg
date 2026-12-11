@@ -74,19 +74,34 @@ FFmpeg_android="--enable-pthreads --enable-mbedtls --enable-jni --enable-mediaco
 # Functions
 #--------------------------------------------------------------------------------------------------
 
+# NOTE: Downloads $1 from the first of the urls that answers: a server can send us to a mirror
+#       that is down. A connection or a transfer stuck for a minute fails.
 download()
 {
+    name=$1
+
+    shift
+
     echo ""
-    echo "DOWNLOADING $1"
-    echo $2
+    echo "DOWNLOADING $name"
 
-    mkdir -p "$source/$1"
+    mkdir -p "$source/$name"
 
-    curl -L --retry 3 -o "$source/$1.tar" "$2"
+    for url in "$@"; do
 
-    tar -xf "$source/$1.tar" -C "$source/$1" --strip-components=1
+        echo $url
 
-    rm "$source/$1.tar"
+        if curl -fL --retry 3 --connect-timeout 60 --speed-time 60 -o "$source/$name.tar" "$url"
+        then
+            tar -xf "$source/$name.tar" -C "$source/$name" --strip-components=1
+
+            rm "$source/$name.tar"
+
+            return
+        fi
+    done
+
+    exit 1
 }
 
 # NOTE: Writes the words of $1 as a meson list.
@@ -606,7 +621,8 @@ v=$libxml2_version
 download libxml2 https://download.gnome.org/sources/libxml2/${v%.*}/libxml2-$v.tar.xz
 
 v=$freetype_version
-download freetype https://download.savannah.gnu.org/releases/freetype/freetype-$v.tar.xz
+download freetype https://download.savannah.gnu.org/releases/freetype/freetype-$v.tar.xz \
+                  https://download-mirror.savannah.gnu.org/releases/freetype/freetype-$v.tar.xz
 
 v=$fribidi_version
 download fribidi $github/fribidi/fribidi/releases/download/v$v/fribidi-$v.tar.xz
