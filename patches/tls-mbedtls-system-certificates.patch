@@ -1,0 +1,36 @@
+--- a/libavformat/tls_mbedtls.c
++++ b/libavformat/tls_mbedtls.c
+@@ -556,6 +556,33 @@
+             goto fail;
+         }
+     }
++#ifdef __linux__
++    // Without a CA file, the system's trusted certificates: Android's folder (Conscrypt's one
++    // since Android 14, updated with it), or the bundle of the Linux distribution.
++    else if (shr->verify) {
++        static const char *const paths[] = {
++#ifdef __ANDROID__
++            "/apex/com.android.conscrypt/cacerts",
++            "/system/etc/security/cacerts",
++#else
++            "/etc/ssl/certs/ca-certificates.crt", // Debian, Ubuntu, Arch
++            "/etc/pki/tls/certs/ca-bundle.crt",   // Fedora, RHEL
++            "/etc/ssl/ca-bundle.pem",             // openSUSE
++            "/etc/ssl/cert.pem",                  // Alpine
++#endif
++            NULL
++        };
++        for (int i = 0; paths[i] && !tls_ctx->ca_cert.raw.len; i++) {
++#ifdef __ANDROID__
++            mbedtls_x509_crt_parse_path(&tls_ctx->ca_cert, paths[i]);
++#else
++            mbedtls_x509_crt_parse_file(&tls_ctx->ca_cert, paths[i]);
++#endif
++        }
++        if (!tls_ctx->ca_cert.raw.len)
++            av_log(h, AV_LOG_WARNING, "No trusted CA certificates found on the system.\n");
++    }
++#endif
+ 
+     // load own certificate
+     if (shr->cert_file) {

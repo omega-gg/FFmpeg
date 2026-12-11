@@ -147,7 +147,7 @@ certificates. Each platform takes the TLS that has them (`FFmpeg_<platform>` in 
 |---|---|---|
 | win64 | SChannel (`--enable-schannel`) | Windows' certificate store, corporate CAs included |
 | macOS, iOS | SecureTransport (`--enable-securetransport`) | the system keychain |
-| linux64, android | mbedTLS (`--enable-mbedtls`) | a CA file Sky passes (`ca_file`): the distribution's bundle on Linux, the system certificates on Android |
+| linux64, android | mbedTLS (`--enable-mbedtls`) | the system's, which mbedTLS loads itself without a `ca_file` (patch below): Android's certificates folder, the distribution's bundle on Linux |
 
 FFmpeg links one TLS only (SChannel and SecureTransport conflict with mbedTLS in its
 `configure`). SRT links its own mbedTLS on every platform, through `srt.pc`, independently of
@@ -164,6 +164,16 @@ proxy, a VPN), every https source fails with `0x80092012`, while browsers open t
 certificate known as revoked is still refused, and only an unreachable revocation server no
 longer blocks the source.
 
+**System certificates with mbedTLS:** mbedTLS has no certificate store, and FFmpeg's mbedTLS code
+trusts only the `ca_file` it's given, which a demuxer never passes to the sources it opens itself
+(HLS segments and playlists, see [doc/observation.md](doc/observation.md)). Our
+`patches/tls-mbedtls-system-certificates.patch` loads the system's certificates when no
+`ca_file` is given and verification is on, for every TLS connection whatever opens it: on
+Android the certificates folder (`mbedtls_x509_crt_parse_path`), Conscrypt's one first
+(`/apex/com.android.conscrypt/cacerts`, updated with Conscrypt since Android 14), then
+`/system/etc/security/cacerts`; on Linux the first bundle found, as curl looks for them. A
+`ca_file` still replaces them.
+
 ## Patches
 
 `build.sh` applies every `patches/*.patch` to FFmpeg's source after the download, with
@@ -172,6 +182,7 @@ longer blocks the source.
 | Patch | Why |
 |---|---|
 | `tls-schannel-revocation.patch` | Soft revocation check with SChannel, see TLS above |
+| `tls-mbedtls-system-certificates.patch` | mbedTLS loads the system's certificates without a `ca_file`, so the sources a demuxer opens itself (HLS segments) are verified too, see TLS above |
 | `scale-d3d11-input-view.patch` | `scale_d3d11` gives its input view a DXGI format as `FourCC`, which is not a FourCC. An RTX A1000 accepts it, an Iris Xe answers `DXGI_ERROR_UNSUPPORTED` (`0x887A0004`) for every frame, so 10-bit frames were copied to memory as they are. It now passes 0, the format of the texture |
 | `scale-d3d11-single-textures.patch` | `scale_d3d11` asks for its output as an array of 10 NV12 or P010 textures to render into. D3D11 allows such arrays only for decoding (`E_INVALIDARG` on NVIDIA and Intel), so the filter never ran. Its pool now makes single textures as needed. Sky uses it to bring 10-bit frames to 8 bits on the GPU before their copy to memory |
 | `scale-d3d11-visible-area.patch` | `scale_d3d11` took its input size from the decoder's texture, which is taller than the frame (4K is decoded into 2176 rows), and set no source rectangle: the picture was squeezed and its padding showed as black rows at the bottom. It now blits the visible area only |

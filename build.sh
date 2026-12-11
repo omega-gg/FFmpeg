@@ -12,7 +12,7 @@ FFmpeg_version="9.0.2"
 
 # NOTE: Set it for a rebuild of the same FFmpeg with other options: the release is then named
 #       <FFmpeg_version>-<FFmpeg_build>.
-FFmpeg_build=""
+FFmpeg_build="2"
 
 #--------------------------------------------------------------------------------------------------
 # Libraries built in
