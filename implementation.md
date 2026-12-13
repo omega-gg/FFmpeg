@@ -14,7 +14,7 @@ leaves out what playback doesn't use (capture devices, programs, docs) and anyth
 
 | What | Version | License | `build.sh` |
 |---|---|---|---|
-| FFmpeg | 9.0.2 | LGPL 3 | `FFmpeg_version` |
+| FFmpeg | 9.0.3 | LGPL 3 | `FFmpeg_version` |
 | zlib | 1.3.1 | zlib | `zlib_version` |
 | mbedTLS | 3.6.7 (LTS) | Apache 2 | `mbedtls_version` |
 | libxml2 | 2.14.6 | MIT | `libxml2_version` |
@@ -238,8 +238,8 @@ encoders are the Chromecast side.
 | Platform | Runner | Toolchain | Architectures | Minimum |
 |---|---|---|---|---|
 | win64 | Ubuntu 24.04, cross | llvm-mingw `20260922` (`llvm_mingw_version`), UCRT | x86_64 | Windows 10, as Qt 6 |
-| macOS | macOS 14 | Xcode clang | arm64 + x86_64, universal | macOS 12.0 (`macOS_version`) |
-| iOS | macOS 14 | Xcode clang | arm64 device, x86_64 simulator | iOS 16.0 (`iOS_version`) |
+| macOS | macOS 15 | Xcode clang | arm64 + x86_64, universal | macOS 12.0 (`macOS_version`) |
+| iOS | macOS 15 | Xcode clang | arm64 device and simulator | iOS 16.0 (`iOS_version`) |
 | linux64 | Ubuntu 22.04 docker | GCC | x86_64 | glibc 2.35, as Qt 6 |
 | android | Ubuntu 24.04 | NDK 28.2.13676358 (`NDK_version`) | armeabi-v7a, arm64-v8a, x86, x86_64 | API 28 (`android_api`) |
 
@@ -250,8 +250,7 @@ encoders are the Chromecast side.
 - **macOS:** each library is built for both architectures, then joined with `lipo`. Install
   names are `@rpath/libsk-avcodec.63.dylib`.
 - **iOS:** each library is wrapped into a framework, then into an xcframework with the
-  `ios-arm64` and `ios-x86_64-simulator` slices, the names Sky's `configure.sh` already uses
-  for Qt's FFmpeg.
+  `ios-arm64` and `ios-arm64-simulator` slices.
 - **Linux:** the libraries need these from the system: libva and libva-drm (hardware
   decoding), fontconfig (libass), zlib, and the C++ runtime (libstdc++, libgcc_s, for OpenH264
   and SRT). All are standard on desktop distributions, and Qt 6 needs them too, apart from
