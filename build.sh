@@ -685,11 +685,11 @@ elif [ $platform = "iOS" ]; then
 
     cmake="-DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_DEPLOYMENT_TARGET=$iOS_version"
 
-    targetApple iOS-arm64 arm64 iphoneos -miphoneos-version-min=$iOS_version "$cmake"
+    targetApple iOS-device arm64 iphoneos -miphoneos-version-min=$iOS_version "$cmake"
     buildFfmpeg
 
-    targetApple iOS-x86_64 x86_64 iphonesimulator -mios-simulator-version-min=$iOS_version \
-                "$cmake"
+    targetApple iOS-simulator-arm64 arm64 iphonesimulator \
+                -mios-simulator-version-min=$iOS_version "$cmake"
     buildFfmpeg
 
 elif [ $platform = "linux" ]; then
@@ -748,19 +748,19 @@ elif [ $platform = "macOS" ]; then
 
 elif [ $platform = "iOS" ]; then
 
-    cp -r "$build/iOS-arm64/ffmpeg/include" "$deploy"
+    cp -r "$build/iOS-device/ffmpeg/include" "$deploy"
 
     mkdir "$deploy/lib"
 
-    frameworks iOS-arm64
-    frameworks iOS-x86_64
+    frameworks iOS-device
+    frameworks iOS-simulator-arm64
 
-    for path in "$build/iOS-arm64/frameworks"/*.framework; do
+    for path in "$build/iOS-device/frameworks"/*.framework; do
 
         name=$(basename "$path" .framework)
 
         xcodebuild -create-xcframework -framework "$path" \
-                   -framework "$build/iOS-x86_64/frameworks/$name.framework" \
+                   -framework "$build/iOS-simulator-arm64/frameworks/$name.framework" \
                    -output "$deploy/lib/$name.xcframework"
     done
 
