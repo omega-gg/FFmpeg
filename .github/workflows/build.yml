@@ -34,6 +34,9 @@ jobs:
     - uses: actions/checkout@v5
     - run: |
         sh build.sh ${{ matrix.platform }}
+        if [ ${{ matrix.platform }} = macOS ]; then
+            python3 check.py deploy/lib
+        fi
         cd deploy
         zip -rqy ../FFmpeg.zip *
     - uses: actions/upload-artifact@v4
@@ -59,6 +62,7 @@ jobs:
                                        apt-get update;
                                        apt-get -y install sudo zip;
                                        sh build.sh linux;
+                                       python3 check.py deploy/lib;
                                        cd deploy;
                                        zip -rqy ../FFmpeg.zip *"
     - uses: actions/upload-artifact@v4

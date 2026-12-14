@@ -12,7 +12,7 @@ FFmpeg_version="9.0.3"
 
 # NOTE: Set it for a rebuild of the same FFmpeg with other options: the release is then named
 #       <FFmpeg_version>-<FFmpeg_build>.
-FFmpeg_build=""
+FFmpeg_build="2"
 
 #--------------------------------------------------------------------------------------------------
 # Libraries built in
@@ -142,6 +142,10 @@ setTarget()
 
     slibpref="libsk-"
 
+    # NOTE: The nm arguments that list what the libraries export (checkSymbols).
+    nm="nm"
+    exports="-D --defined-only $prefix/ffmpeg/lib/libsk-*.so"
+
     export PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig"
 }
 
@@ -195,6 +199,10 @@ targetWindows()
 
     slibpref="sk-"
 
+    # NOTE: The import libraries list what the DLLs export.
+    nm="$host-nm"
+    exports="-g --defined-only $prefix/ffmpeg/lib/libsk-*.dll.a"
+
     libass_fonts="-Ddirectwrite=enabled"
 
     crossFile windows x86_64 x86_64
@@ -222,6 +230,8 @@ targetApple()
     ldflags="$cflags"
 
     libs="-lc++"
+
+    exports="-gU $prefix/ffmpeg/lib/libsk-*.dylib"
 
     libass_fonts="-Dcoretext=enabled"
 
@@ -297,6 +307,7 @@ targetAndroid()
     cxx="$toolchain/bin/$triple$android_api-clang++"
     ar="$toolchain/bin/llvm-ar"
     strip="$toolchain/bin/llvm-strip"
+    nm="$toolchain/bin/llvm-nm"
 
     # NOTE: Android 15 devices can have 16 KB pages.
     ldflags="-Wl,-z,max-page-size=16384"
@@ -415,8 +426,86 @@ buildDependencies()
                     -DSSL_LIBRARIES=mbedtls;mbedcrypto -DCMAKE_POLICY_VERSION_MINIMUM=3.5"
 }
 
-# NOTE: Our libraries are named sk-avcodec and so on: SLIBPREF names them, LD_LIB links them to
-#       each other. Qt Multimedia's FFmpeg keeps its names, both load side by side.
+# NOTE: makeFfmpeg <folder> [cflags]: configures and builds FFmpeg in build/<target>/<folder>.
+#       Our libraries are named sk-avcodec and so on: SLIBPREF names them, LD_LIB links them to
+#       each other.
+makeFfmpeg()
+{
+    mkdir -p "$prefix/build/$1"
+
+    cd "$prefix/build/$1"
+
+    "$source/ffmpeg/configure" --prefix="$prefix/ffmpeg" $FFmpeg_flags $FFmpeg_target \
+                               --pkg-config=pkg-config --pkg-config-flags=--static \
+                               --extra-cflags="$2 -I$prefix/include $cflags" \
+                               --extra-ldflags="-L$prefix/lib $ldflags" \
+                               --extra-libs="$libs" > configure.txt || {
+
+        tail -n 50 ffbuild/config.log
+
+        exit 1
+    }
+
+    cat configure.txt
+
+    make -j$jobs SLIBPREF=$slibpref LD_LIB=-lsk-%
+}
+
+# NOTE: checkSymbols <nm arguments>: the FFmpeg names nm finds must all be ours (sk_), and there
+#       must be some. A stock one stops the build, listed to be added to symbols.txt.
+checkSymbols()
+{
+    names=$($nm "$@" | awk '{ print $NF }' | sed -E "s/^(__imp_)?_?//" \
+                     | grep -E "^(sk_)?(av|swr_|sws_|swresample_|swscale_)" | sort -u)
+
+    if [ -z "$names" ]; then
+
+        echo "NO FFMPEG SYMBOLS"
+
+        exit 1
+    fi
+
+    stock=$(echo "$names" | sed "/^sk_/d")
+
+    if [ -n "$stock" ]; then
+
+        echo "STOCK SYMBOLS, add them to symbols.txt:"
+        echo "$stock"
+
+        exit 1
+    fi
+}
+
+# NOTE: The prefix only renames: FFmpeg built again without it has the same instructions in every
+#       object. Names are left out of the comparison, the bytes and instructions are not.
+compareStock()
+{
+    echo ""
+    echo "COMPARING FFmpeg with its stock build"
+
+    makeFfmpeg stock
+
+    for file in $(find . -name "*.o"); do
+
+        objdump -d "$file" | sed "s/sk_//g" > stock.txt
+
+        (cd "$prefix/build/ffmpeg"; objdump -d "$file") | sed "s/sk_//g" > ffmpeg.txt
+
+        if ! cmp -s stock.txt ffmpeg.txt; then
+
+            echo "DIFFERENT CODE: $file"
+
+            diff stock.txt ffmpeg.txt | head -n 20
+
+            exit 1
+        fi
+    done
+
+    rm stock.txt ffmpeg.txt
+}
+
+# NOTE: Qt Multimedia's FFmpeg keeps FFmpeg's names, ours are prefixed with sk_ (doc/prefix.md),
+#       so both load side by side.
 buildFfmpeg()
 {
     buildDependencies
@@ -424,32 +513,24 @@ buildFfmpeg()
     echo ""
     echo "BUILDING FFmpeg"
 
-    mkdir -p "$prefix/build/ffmpeg"
+    makeFfmpeg ffmpeg "-include $build/sk_ffmpeg.h"
 
-    cd "$prefix/build/ffmpeg"
-
-    "$source/ffmpeg/configure" --prefix="$prefix/ffmpeg" $FFmpeg_flags $FFmpeg_target \
-                               --pkg-config=pkg-config --pkg-config-flags=--static \
-                               --extra-cflags="-I$prefix/include $cflags" \
-                               --extra-ldflags="-L$prefix/lib $ldflags" \
-                               --extra-libs="$libs" > "$prefix/configure.txt" || {
-
-        tail -n 50 ffbuild/config.log
-
-        exit 1
-    }
-
-    cat "$prefix/configure.txt"
-
-    make -j$jobs SLIBPREF=$slibpref LD_LIB=-lsk-%
+    checkSymbols -g $(find . -name "*.o")
 
     make install SLIBPREF=$slibpref LD_LIB=-lsk-%
+
+    checkSymbols $exports
+
+    if [ $platform = "linux" ]; then
+
+        compareStock
+    fi
 
     cd "$root"
 
     mkdir -p "$deploy/configure"
 
-    cp "$prefix/configure.txt" "$deploy/configure/$target.txt"
+    cp "$prefix/build/ffmpeg/configure.txt" "$deploy/configure/$target.txt"
 }
 
 #--------------------------------------------------------------------------------------------------
@@ -613,6 +694,12 @@ for path in "$root"/patches/*.patch; do
 
     patch -p1 -d "$source/ffmpeg" < "$path"
 done
+
+# NOTE: Our symbols are FFmpeg's with the sk_ prefix (doc/prefix.md): FFmpeg compiles with this
+#       header, and its libraries export the prefixed names only.
+sed "s/.*/#define & sk_&/" symbols.txt > "$build/sk_ffmpeg.h"
+
+perl -pi -e 's/^(\s+)([a-z]\S*;)$/$1sk_$2/' "$source"/ffmpeg/lib*/lib*.v
 
 v=$mbedtls_version
 download mbedtls $github/Mbed-TLS/mbedtls/releases/download/mbedtls-$v/mbedtls-$v.tar.bz2
@@ -783,3 +870,9 @@ else
         cp "$build/android-$abi/ffmpeg"/lib/libsk-*.so "$deploy/$abi"
     done
 fi
+
+# NOTE: Our headers declare the sk_ names, which Sky calls. The static inline helpers (av_q2d)
+#       are not exported, they keep their names.
+names=$(paste -s -d "|" symbols.txt)
+
+find "$deploy/include" -name "*.h" -exec perl -pi -e "s/\b($names)\b/sk_\$1/g" {} +

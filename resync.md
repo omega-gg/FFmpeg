@@ -36,6 +36,11 @@ Look for:
 - **Our patches** (`patches/*.patch`, implementation.md): each must still apply to the new
   release, or go when FFmpeg has the change. `patch -p1 --dry-run` in the new source tells;
   see below to check each one.
+- **Our symbols** (`symbols.txt`, see implementation.md, Symbols): nothing to look for by hand.
+  The build of step 4 stops on each platform with the new names FFmpeg exports, under
+  `STOCK SYMBOLS`; add them to `symbols.txt` and push again. Names FFmpeg removed can stay, a
+  `#define` of an unused name does nothing. An FFmpeg file that undefines an exported name
+  stops the build the same way, and gets a patch like `sk-intmath.patch`.
 - **New hardware APIs** worth enabling (in `HWACCEL_AUTODETECT_LIBRARY_LIST`): autodetection
   is off, so a new API needs its `--enable-` flag.
 
@@ -75,7 +80,9 @@ Each version is one line in the Settings of `build.sh`. Before bumping, check:
 1. Push to a branch other than master: GitHub Actions builds the five platforms, without
    publishing anything.
 2. Check each job, and each archive's `configure/*.txt`: the outside libraries and the
-   platform's hardware must all be listed as enabled.
+   platform's hardware must all be listed as enabled. The jobs also check the symbols on every
+   platform, the instructions against a stock build on linux64, and run `check.py` on linux64
+   and macOS: any of them failing fails the job.
 3. Run `python check.py <folder>` on each desktop archive you can (see implementation.md,
    Debugging a build), and update the Measured table in implementation.md.
 4. Merge into master. Once its five builds pass, the release job publishes
@@ -103,6 +110,8 @@ and anyone who downloaded them before keeps the old content under the same name.
   `https://github.com/omega-gg/FFmpeg/releases/download/<version>/FFmpeg-<platform>.zip` into
   `<platform>/FFmpeg/<version>`.
 - **Sky's `configure.sh` and `deploy.sh`:** set the same `FFmpeg_version`.
+- **Sky's code** calls the exported functions by their `sk_` name (`sk_avcodec_open2`), the
+  static inline helpers by theirs (`av_q2d`): the deployed headers only declare those.
 - **An update in place** keeps the name, so nothing changes there: run 3rdparty's
   `generate.sh` again to get the new archives.
 - **Rebuild Sky and test the FFmpeg engine:**

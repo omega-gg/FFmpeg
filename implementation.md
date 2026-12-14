@@ -71,6 +71,25 @@ in `buildFfmpeg`:
 
 The `.pc` files FFmpeg installs still say `-lavcodec`; they are not deployed.
 
+### Symbols
+
+Our libraries also export their own symbols: `sk_avcodec_open2`, `sk_av_malloc` and so on, so
+neither the linker (iOS) nor the loader (Android) can bind a call to Qt's FFmpeg, which exports
+the same names under the same version nodes. [doc/prefix.md](doc/prefix.md) has the design.
+
+- **`symbols.txt`:** every name FFmpeg exports, on all platforms (1,106 for 9.0.3).
+- **`sk_ffmpeg.h`:** `build.sh` makes one `#define <name> sk_<name>` per name, and FFmpeg compiles
+  every C file with it (`-include`), so definitions and calls are renamed together. The rename
+  happens before compilation: the code is the stock code.
+- **The `.v` files** (what each library exports) get the prefix too, so only `sk_` names are
+  exported.
+- **The deployed headers** declare the `sk_` names, which Sky calls. FFmpeg's static inline
+  helpers (`av_q2d`) are not exported and keep their names.
+- **Checks:** `build.sh` stops when a stock name is left in an object or in what a library
+  exports (`checkSymbols`), listing the names to add to `symbols.txt`. On linux64 it builds
+  FFmpeg a second time without the prefix and compares every object's instructions
+  (`compareStock`).
+
 ## Components
 
 Every native component is in: there is no `--disable-everything`. That means all decoders,
@@ -181,6 +200,7 @@ Android the certificates folder (`mbedtls_x509_crt_parse_path`), Conscrypt's one
 
 | Patch | Why |
 |---|---|
+| `sk-intmath.patch` | `libavutil/intmath.c` undefines `av_log2` and `av_log2_16bit` to define them, which undoes their `sk_` rename (Symbols above): it now renames and declares them again before their definitions. `intmath.h` undefines them before mapping them to `ff_log2`, as without our header, so no file warns of a redefinition |
 | `tls-schannel-revocation.patch` | Soft revocation check with SChannel, see TLS above |
 | `tls-mbedtls-system-certificates.patch` | mbedTLS loads the system's certificates without a `ca_file`, so the sources a demuxer opens itself (HLS segments) are verified too, see TLS above |
 | `scale-d3d11-input-view.patch` | `scale_d3d11` gives its input view a DXGI format as `FourCC`, which is not a FourCC. An RTX A1000 accepts it, an Iris Xe answers `DXGI_ERROR_UNSUPPORTED` (`0x887A0004`) for every frame, so 10-bit frames were copied to memory as they are. It now passes 0, the format of the texture |
@@ -231,7 +251,7 @@ encoders are the Chromecast side.
   softly elsewhere.
 - **vaapi** links libva: on Linux, `libva.so.2` must be installed for the libraries to load (as
   with BtbN's build). Every desktop distribution has it.
-- **MediaCodec** needs `av_jni_set_java_vm` from the app before use.
+- **MediaCodec** needs `sk_av_jni_set_java_vm` from the app before use.
 
 ## Platforms
 
@@ -311,7 +331,7 @@ four lines in reverse. FFmpeg finds each library through its pkg-config file wit
 - **Checking a build:** `python check.py <folder>` (`deploy/bin` on Windows, `deploy/lib` on
   macOS and Linux) loads the libraries, looks for key decoders, encoders, demuxers, filters
   and protocols, and creates each hardware device the build has. A missing component fails it,
-  a device the machine can't create is only reported. Tested on Windows.
+  a device the machine can't create is only reported. CI runs it on linux64 and macOS.
 
 ## Sky's side
 
@@ -328,7 +348,7 @@ The wiring step in Sky (on `bunjee/dev-ffmpeg`) needs:
   - choose the hardware device from the RHI backend (`QSGRendererInterface::graphicsApi()`)
     rather than one per OS (`FFMPEGPLAYER_DEVICE`): d3d11va for D3D11 (the only backend of
     Qt's MinGW kit), d3d12va for D3D12, vulkan for Vulkan, videotoolbox for Metal;
-  - on Android, call `av_jni_set_java_vm` and use the `*_mediacodec` decoders;
+  - on Android, call `sk_av_jni_set_java_vm` and use the `*_mediacodec` decoders;
   - give libass a fonts directory on Android (`/system/fonts`);
   - prefer the hardware H.264 encoders to OpenH264 (see the README's patent note).
 

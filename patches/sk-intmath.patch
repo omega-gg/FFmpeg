@@ -1,0 +1,27 @@
+--- a/libavutil/intmath.c
++++ b/libavutil/intmath.c
+@@ -23,6 +23,13 @@
+ #undef av_log2_16bit
+ #include "common.h"
+ 
++/* the #undef above dropped the sk_ prefix of these two (build.sh), it comes back here */
++#define av_log2       sk_av_log2
++#define av_log2_16bit sk_av_log2_16bit
++
++av_const int av_log2(unsigned v);
++av_const int av_log2_16bit(unsigned v);
++
+ int av_log2(unsigned v)
+ {
+     return ff_log2(v);
+--- a/libavutil/intmath.h
++++ b/libavutil/intmath.h
+@@ -81,6 +81,8 @@
+ }
+ #endif
+ 
++#undef av_log2
++#undef av_log2_16bit
+ #define av_log2       ff_log2
+ #define av_log2_16bit ff_log2_16bit
+ 
