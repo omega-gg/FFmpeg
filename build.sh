@@ -479,7 +479,8 @@ checkSymbols()
 }
 
 # NOTE: The prefix only renames: FFmpeg built again without it has the same instructions in every
-#       object. Names are left out of the comparison, the bytes and instructions are not.
+#       object. Names are left out of the comparison (the prefix, and the <symbol+offset> objdump
+#       picks for an address), the bytes and instructions are not.
 compareStock()
 {
     echo ""
@@ -487,11 +488,13 @@ compareStock()
 
     makeFfmpeg stock
 
+    names="s/sk_//g; s/ <[^>]*>\$//"
+
     for file in $(find . -name "*.o"); do
 
-        objdump -d "$file" | sed "s/sk_//g" > stock.txt
+        objdump -d "$file" | sed "$names" > stock.txt
 
-        (cd "$prefix/build/ffmpeg"; objdump -d "$file") | sed "s/sk_//g" > ffmpeg.txt
+        (cd "$prefix/build/ffmpeg"; objdump -d "$file") | sed "$names" > ffmpeg.txt
 
         if ! cmp -s stock.txt ffmpeg.txt; then
 
