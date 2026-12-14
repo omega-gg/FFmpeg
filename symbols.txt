@@ -2,6 +2,7 @@ av_ac3_parse_header
 av_add_i
 av_add_index_entry
 av_add_q
+av_add_q64
 av_add_stable
 av_adler32_update
 av_adts_header_parse
@@ -161,6 +162,7 @@ av_chroma_location_from_name
 av_chroma_location_name
 av_chroma_location_pos_to_enum
 av_cmp_i
+av_cmp_q64
 av_codec_ffversion
 av_codec_get_id
 av_codec_get_tag
@@ -234,6 +236,7 @@ av_disposition_from_string
 av_disposition_to_string
 av_div_i
 av_div_q
+av_div_q64
 av_dovi_alloc
 av_dovi_find_level
 av_dovi_metadata_alloc
@@ -520,6 +523,7 @@ av_mime_codec_str
 av_mod_i
 av_mul_i
 av_mul_q
+av_mul_q64
 av_murmur3_alloc
 av_murmur3_final
 av_murmur3_init
@@ -741,6 +745,7 @@ av_strtod
 av_strtok
 av_sub_i
 av_sub_q
+av_sub_q64
 av_tdrdi_alloc
 av_tea_alloc
 av_tea_crypt

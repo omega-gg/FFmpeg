@@ -426,7 +426,8 @@ buildDependencies()
                     -DSSL_LIBRARIES=mbedtls;mbedcrypto -DCMAKE_POLICY_VERSION_MINIMUM=3.5"
 }
 
-# NOTE: makeFfmpeg <folder> [cflags]: configures and builds FFmpeg in build/<target>/<folder>.
+# NOTE: makeFfmpeg <folder> [flags]: configures and builds FFmpeg in build/<target>/<folder>, the
+#       flags go to the C and C++ (vsrc_gfxcapture_winrt) compilers.
 #       Our libraries are named sk-avcodec and so on: SLIBPREF names them, LD_LIB links them to
 #       each other.
 makeFfmpeg()
@@ -438,6 +439,7 @@ makeFfmpeg()
     "$source/ffmpeg/configure" --prefix="$prefix/ffmpeg" $FFmpeg_flags $FFmpeg_target \
                                --pkg-config=pkg-config --pkg-config-flags=--static \
                                --extra-cflags="$2 -I$prefix/include $cflags" \
+                               --extra-cxxflags="$2" \
                                --extra-ldflags="-L$prefix/lib $ldflags" \
                                --extra-libs="$libs" > configure.txt || {
 
